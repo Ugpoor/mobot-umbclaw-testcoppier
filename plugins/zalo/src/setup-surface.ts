@@ -1,0 +1,390 @@
+import {
+  buildSingleChannelSecretPromptState,
+  createTopLevelChannelDmPolicy,
+  createStandardChannelSetupStatus,
+  DEFAULT_ACCOUNT_ID,
+  formatDocsLink,
+  hasConfiguredSecretInput,
+  mergeAllowFromEntries,
+  normalizeAccountId,
+  promptSingleChannelSecretInput,
+  runSingleChannelSecretStep,
+  type ChannelSetupDmPolicy,
+  type ChannelSetupWizard,
+  type OpenClawConfig,
+  type SecretInput,
+} from "openclaw/plugin-sdk/setup";
+import { listZaloAccountIds, resolveDefaultZaloAccountId, resolveZaloAccount } from "./accounts.js";
+import { zaloSetupAdapter } from "./setup-core.js";
+
+const channel = "zalo" as const;
+
+type UpdateMode = "polling" | "webhook";
+
+function setZaloUpdateMode(
+  cfg: OpenClawConfig,
+  accountId: string,
+  mode: UpdateMode,
+  webhookUrl?: string,
+  webhookSecret?: SecretInput,
+  webhookPath?: string,
+): OpenClawConfig {
+  const isDefault = accountId === DEFAULT_ACCOUNT_ID;
+  if (mode === "polling") {
+    if (isDefault) {
+      const {
+        webhookUrl: _url,
+        webhookSecret: _secret,
+        webhookPath: _path,
+        ...rest
+      } = cfg.channels?.zalo ?? {};
+      return {
+        ...cfg,
+        channels: {
+          ...cfg.channels,
+          zalo: rest,
+        },
+      } as OpenClawConfig;
+    }
+    const accounts = { ...cfg.channels?.zalo?.accounts } as Record<string, Record<string, unknown>>;
+    const existing = accounts[accountId] ?? {};
+    const { webhookUrl: _url, webhookSecret: _secret, webhookPath: _path, ...rest } = existing;
+    accounts[accountId] = rest;
+    return {
+      ...cfg,
+      channels: {
+        ...cfg.channels,
+        zalo: {
+          ...cfg.channels?.zalo,
+          accounts,
+        },
+      },
+    } as OpenClawConfig;
+  }
+
+  if (isDefault) {
+    return {
+      ...cfg,
+      channels: {
+        ...cfg.channels,
+        zalo: {
+          ...cfg.channels?.zalo,
+          webhookUrl,
+          webhookSecret,
+          webhookPath,
+        },
+      },
+    } as OpenClawConfig;
+  }
+
+  const accounts = { ...cfg.channels?.zalo?.accounts } as Record<string, Record<string, unknown>>;
+  accounts[accountId] = {
+    ...accounts[accountId],
+    webhookUrl,
+    webhookSecret,
+    webhookPath,
+  };
+  return {
+    ...cfg,
+    channels: {
+      ...cfg.channels,
+      zalo: {
+        ...cfg.channels?.zalo,
+        accounts,
+      },
+    },
+  } as OpenClawConfig;
+}
+
+async function noteZaloTokenHelp(
+  prompter: Parameters<NonNullable<ChannelSetupWizard["finalize"]>>[0]["prompter"],
+): Promise<void> {
+  await prompter.note(
+    [
+      "1) 打开 Zalo Bot Platform: https://bot.zaloplatforms.com",
+      "2) 创建一个机器人并获取令牌",
+      "3) 令牌格式为 12345689:abc-xyz",
+      "提示: 也可以在你的环境变量 ZALO_BOT_TOKEN中设置.",
+      `文档: ${formatDocsLink("/channels/zalo", "zalo")}`,
+    ].join("\n"),
+    "Zalo bot令牌",
+  );
+}
+
+async function promptZaloAllowFrom(params: {
+  cfg: OpenClawConfig;
+  prompter: Parameters<NonNullable<ChannelSetupDmPolicy["promptAllowFrom"]>>[0]["prompter"];
+  accountId: string;
+}): Promise<OpenClawConfig> {
+  const { cfg, prompter, accountId } = params;
+  const resolved = resolveZaloAccount({ cfg, accountId });
+  const existingAllowFrom = resolved.config.allowFrom ?? [];
+  const entry = await prompter.text({
+    message: "Zalo 允许项 (user id)",
+    placeholder: "123456789",
+    initialValue: existingAllowFrom[0] ? String(existingAllowFrom[0]) : undefined,
+    validate: (value) => {
+      const raw = String(value ?? "").trim();
+      if (!raw) {
+        return "Required";
+      }
+      if (!/^\d+$/.test(raw)) {
+        return "使用一个数字化的 Zalo user id";
+      }
+      return undefined;
+    },
+  });
+  const normalized = String(entry).trim();
+  const unique = mergeAllowFromEntries(existingAllowFrom, [normalized]);
+
+  if (accountId === DEFAULT_ACCOUNT_ID) {
+    return {
+      ...cfg,
+      channels: {
+        ...cfg.channels,
+        zalo: {
+          ...cfg.channels?.zalo,
+          enabled: true,
+          dmPolicy: "allowlist",
+          allowFrom: unique,
+        },
+      },
+    } as OpenClawConfig;
+  }
+
+  return {
+    ...cfg,
+    channels: {
+      ...cfg.channels,
+      zalo: {
+        ...cfg.channels?.zalo,
+        enabled: true,
+        accounts: {
+          ...cfg.channels?.zalo?.accounts,
+          [accountId]: {
+            ...cfg.channels?.zalo?.accounts?.[accountId],
+            enabled: cfg.channels?.zalo?.accounts?.[accountId]?.enabled ?? true,
+            dmPolicy: "allowlist",
+            allowFrom: unique,
+          },
+        },
+      },
+    },
+  } as OpenClawConfig;
+}
+
+const zaloDmPolicy: ChannelSetupDmPolicy = createTopLevelChannelDmPolicy({
+  label: "Zalo",
+  channel,
+  policyKey: "channels.zalo.dmPolicy",
+  allowFromKey: "channels.zalo.allowFrom",
+  getCurrent: (cfg) => (cfg.channels?.zalo?.dmPolicy ?? "pairing") as "pairing",
+  promptAllowFrom: async ({ cfg, prompter, accountId }) => {
+    const id =
+      accountId && normalizeAccountId(accountId)
+        ? (normalizeAccountId(accountId) ?? DEFAULT_ACCOUNT_ID)
+        : resolveDefaultZaloAccountId(cfg as OpenClawConfig);
+    return await promptZaloAllowFrom({
+      cfg: cfg as OpenClawConfig,
+      prompter,
+      accountId: id,
+    });
+  },
+});
+
+export { zaloSetupAdapter } from "./setup-core.js";
+
+export const zaloSetupWizard: ChannelSetupWizard = {
+  channel,
+  status: createStandardChannelSetupStatus({
+    channelLabel: "Zalo",
+    configuredLabel: "已配置",
+    unconfiguredLabel: "需要令牌",
+    configuredHint: "推荐 · 已配置",
+    unconfiguredHint: "推荐 · 对新手友好",
+    configuredScore: 1,
+    unconfiguredScore: 10,
+    includeStatusLine: true,
+    resolveConfigured: ({ cfg }) =>
+      listZaloAccountIds(cfg).some((accountId) => {
+        const account = resolveZaloAccount({
+          cfg,
+          accountId,
+          allowUnresolvedSecretRef: true,
+        });
+        return (
+          Boolean(account.token) ||
+          hasConfiguredSecretInput(account.config.botToken) ||
+          Boolean(account.config.tokenFile?.trim())
+        );
+      }),
+  }),
+  credentials: [],
+  finalize: async ({ cfg, accountId, forceAllowFrom, options, prompter }) => {
+    let next = cfg;
+    const resolvedAccount = resolveZaloAccount({
+      cfg: next,
+      accountId,
+      allowUnresolvedSecretRef: true,
+    });
+    const accountConfigured = Boolean(resolvedAccount.token);
+    const allowEnv = accountId === DEFAULT_ACCOUNT_ID;
+    const hasConfigToken = Boolean(
+      hasConfiguredSecretInput(resolvedAccount.config.botToken) || resolvedAccount.config.tokenFile,
+    );
+    const tokenStep = await runSingleChannelSecretStep({
+      cfg: next,
+      prompter,
+      providerHint: "zalo",
+      credentialLabel: "bot token",
+      secretInputMode: options?.secretInputMode,
+      accountConfigured,
+      hasConfigToken,
+      allowEnv,
+      envValue: process.env.ZALO_BOT_TOKEN,
+      envPrompt: "检测到 ZALO_BOT_TOKEN. 使用环境变量吗?",
+      keepPrompt: "Zalo 已配置令牌. 是否保持?",
+      inputPrompt: "输入 Zalo bot令牌",
+      preferredEnvVar: "ZALO_BOT_TOKEN",
+      onMissingConfigured: async () => await noteZaloTokenHelp(prompter),
+      applyUseEnv: async (currentCfg) =>
+        accountId === DEFAULT_ACCOUNT_ID
+          ? ({
+              ...currentCfg,
+              channels: {
+                ...currentCfg.channels,
+                zalo: {
+                  ...currentCfg.channels?.zalo,
+                  enabled: true,
+                },
+              },
+            } as OpenClawConfig)
+          : currentCfg,
+      applySet: async (currentCfg, value) =>
+        accountId === DEFAULT_ACCOUNT_ID
+          ? ({
+              ...currentCfg,
+              channels: {
+                ...currentCfg.channels,
+                zalo: {
+                  ...currentCfg.channels?.zalo,
+                  enabled: true,
+                  botToken: value,
+                },
+              },
+            } as OpenClawConfig)
+          : ({
+              ...currentCfg,
+              channels: {
+                ...currentCfg.channels,
+                zalo: {
+                  ...currentCfg.channels?.zalo,
+                  enabled: true,
+                  accounts: {
+                    ...currentCfg.channels?.zalo?.accounts,
+                    [accountId]: {
+                      ...currentCfg.channels?.zalo?.accounts?.[accountId],
+                      enabled: true,
+                      botToken: value,
+                    },
+                  },
+                },
+              },
+            } as OpenClawConfig),
+    });
+    next = tokenStep.cfg;
+
+    const wantsWebhook = await prompter.confirm({
+      message: "为Zalo使用 webhook 模式?",
+      initialValue: Boolean(resolvedAccount.config.webhookUrl),
+    });
+    if (wantsWebhook) {
+      const webhookUrl = String(
+        await prompter.text({
+          message: "Webhook URL (https://...) ",
+          initialValue: resolvedAccount.config.webhookUrl,
+          validate: (value) =>
+            value?.trim()?.startsWith("https://") ? undefined : "HTTPS URL 是必须项",
+        }),
+      ).trim();
+      const defaultPath = (() => {
+        try {
+          return new URL(webhookUrl).pathname || "/zalo-webhook";
+        } catch {
+          return "/zalo-webhook";
+        }
+      })();
+
+      let webhookSecretResult = await promptSingleChannelSecretInput({
+        cfg: next,
+        prompter,
+        providerHint: "zalo-webhook",
+        credentialLabel: "webhook 密钥",
+        secretInputMode: options?.secretInputMode,
+        ...buildSingleChannelSecretPromptState({
+          accountConfigured: hasConfiguredSecretInput(resolvedAccount.config.webhookSecret),
+          hasConfigToken: hasConfiguredSecretInput(resolvedAccount.config.webhookSecret),
+          allowEnv: false,
+        }),
+        envPrompt: "",
+        keepPrompt: "Zalo webhook 密钥已配置. 是否保持?",
+        inputPrompt: "Webhook 密钥 (8-256 chars)",
+        preferredEnvVar: "ZALO_WEBHOOK_SECRET",
+      });
+      while (
+        webhookSecretResult.action === "set" &&
+        typeof webhookSecretResult.value === "string" &&
+        (webhookSecretResult.value.length < 8 || webhookSecretResult.value.length > 256)
+      ) {
+        await prompter.note("Webhook 密钥必须在 8 到 256 个字符之间.", "Zalo webhook 密钥");
+        webhookSecretResult = await promptSingleChannelSecretInput({
+          cfg: next,
+          prompter,
+          providerHint: "zalo-webhook",
+          credentialLabel: "webhook 密钥",
+          secretInputMode: options?.secretInputMode,
+          ...buildSingleChannelSecretPromptState({
+            accountConfigured: false,
+            hasConfigToken: false,
+            allowEnv: false,
+          }),
+          envPrompt: "",
+          keepPrompt: "Zalo webhook 密钥已配置. 是否保持?",
+          inputPrompt: "Webhook 密钥 (8-256 chars)",
+          preferredEnvVar: "ZALO_WEBHOOK_SECRET",
+        });
+      }
+      const webhookSecret =
+        webhookSecretResult.action === "set"
+          ? webhookSecretResult.value
+          : resolvedAccount.config.webhookSecret;
+      const webhookPath = String(
+        await prompter.text({
+          message: "Webhook 地址 (可选项)",
+          initialValue: resolvedAccount.config.webhookPath ?? defaultPath,
+        }),
+      ).trim();
+      next = setZaloUpdateMode(
+        next,
+        accountId,
+        "webhook",
+        webhookUrl,
+        webhookSecret,
+        webhookPath || undefined,
+      );
+    } else {
+      next = setZaloUpdateMode(next, accountId, "polling");
+    }
+
+    if (forceAllowFrom) {
+      next = await promptZaloAllowFrom({
+        cfg: next,
+        prompter,
+        accountId,
+      });
+    }
+
+    return { cfg: next };
+  },
+  dmPolicy: zaloDmPolicy,
+};

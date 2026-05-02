@@ -1,0 +1,5 @@
+# 技能配置
+skills:
+  enabled: on
+  path: ./skills
+  allowlist: 

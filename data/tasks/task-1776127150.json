@@ -1,0 +1,1 @@
+{"id":"task-1776127150","name":"hourly-check","type":"periodic","status":"pending","schedule":"","interval":3600000000000,"next_run":"2026-04-14T09:39:10.832408+08:00","last_run":"0001-01-01T00:00:00Z","last_status":"","error":"","metadata":{},"created_at":"2026-04-14T08:39:10.832404+08:00","updated_at":"2026-04-14T08:39:10.832404+08:00"}

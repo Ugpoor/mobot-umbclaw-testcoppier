@@ -1,0 +1,146 @@
+agents:
+    defaults:
+        model: gpt-4o-mini
+        timeout: 300
+        workspace: ./workspace
+    enabled: "on"
+    sandbox: "off"
+channels:
+    allowfrom: ""
+    dmpolicy: open
+    enabled: true
+    grouppolicy: open
+clawhub:
+    retries: 3
+    timeout: 30
+    url: https://clawhub.io
+debug:
+    enabled: false
+    path: /debug
+    port: 4000
+http:
+    host: 0.0.0.0
+    max_header_size: 1048576
+    port: 54780
+    timeout: 30
+i18n:
+    available_languages:
+        - en
+        - zh
+    default_language: en
+    path: ./i18n
+intent:
+    enabled: true
+    require_confirmation: false
+    threshold: 0.7
+llm:
+    apikey: sk-iARcFp3aBWHCZBe4yn7U7SgJEDPIT4PzhcgKkEXD7RLn6mWA
+    baseurl: https://apihw.sharkchat.cn/v1
+    contextwindow: 8192
+    maxtokens: 1024
+    model: gpt-4o-mini
+    modelalias: Custom/gpt-4o-mini
+    models:
+        default: gpt4o
+        definitions:
+            claude:
+                apikey: YOUR_ANTHROPIC_API_KEY
+                baseurl: https://api.anthropic.com/v1
+                contextwindow: 200000
+                maxtokens: 4096
+                model: claude-3-sonnet-20240229
+                provider: anthropic
+            gemini:
+                apikey: YOUR_GOOGLE_API_KEY
+                baseurl: https://generativelanguage.googleapis.com/v1
+                contextwindow: 32768
+                maxtokens: 2048
+                model: gemini-pro
+                provider: google
+            gpt4:
+                apikey: YOUR_OPENAI_API_KEY
+                baseurl: https://api.openai.com/v1
+                contextwindow: 8192
+                maxtokens: 2048
+                model: gpt-4
+                provider: openai
+            gpt4o:
+                apikey: sk-iARcFp3aBWHCZBe4yn7U7SgJEDPIT4PzhcgKkEXD7RLn6mWA
+                baseurl: https://apihw.sharkchat.cn/v1
+                contextwindow: 128000
+                maxtokens: 4096
+                model: gpt-4o-mini
+                modelalias: GPT-4o Mini
+                provider: custom
+            local:
+                apikey: ""
+                baseurl: http://localhost:8080/v1
+                contextwindow: 8192
+                maxtokens: 2048
+                model: llama-3.1-8b
+                modelalias: Local Llama 3.1
+                provider: custom
+    protocol: http
+    provider: custom
+logging:
+    file: ./logs/umbclaw.log
+    level: info
+    max_age: 30
+    max_backups: 5
+    max_size: 100
+    rotate: true
+monitoring:
+    enabled: false
+    path: /metrics
+    port: 9090
+mqtt:
+    broker: tcp://localhost:1883
+    clean_session: true
+    client_id: mobot-scheduler
+    password: ""
+    qos: 1
+    retain: false
+    username: ""
+performance:
+    buffer_size: 1024
+    max_workers: 10
+    queue_size: 100
+plugins:
+    allowlist: ""
+    enabled: "on"
+    path: ./plugins
+proxy:
+    http: ""
+    https: ""
+    no_proxy: localhost,127.0.0.1
+security:
+    cors:
+        allowed_headers:
+            - '*'
+        allowed_methods:
+            - GET
+            - POST
+            - PUT
+            - DELETE
+            - OPTIONS
+        allowed_origins:
+            - '*'
+        enabled: true
+skills:
+    allowlist: ""
+    concurrency: 5
+    enabled: "on"
+    max_execution_time: 120
+    path: ./skills
+    timeout: 60
+storage:
+    path: ./data
+    redisurl: ""
+    sqlite_path: ./data/mobot.db
+    type: local
+ws:
+    host: 0.0.0.0
+    ping_interval: 30
+    pong_wait: 60
+    port: 8081
+    write_wait: 10

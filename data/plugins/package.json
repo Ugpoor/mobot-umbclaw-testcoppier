@@ -1,0 +1,9 @@
+{
+  "dependencies": {
+    "mqtt": "^5.0.3"
+  },
+  "description": "Shared dependencies for mobot plugins",
+  "name": "mobot-shared-plugins",
+  "private": true,
+  "version": "1.0.0"
+}

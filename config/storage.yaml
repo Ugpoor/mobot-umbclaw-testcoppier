@@ -1,0 +1,5 @@
+# 存储配置
+storage:
+  type: local
+  path: ./data
+  redisUrl: 

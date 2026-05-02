@@ -1,0 +1,9 @@
+# 通道配置
+channels:
+  enabled: 
+  dmPolicy: open
+  groupPolicy: open
+  allowFrom: 
+
+
+

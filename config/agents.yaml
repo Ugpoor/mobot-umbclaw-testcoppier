@@ -1,0 +1,8 @@
+# Agents 配置
+agents:
+  enabled: on
+  defaults:
+    model: gpt-4o-mini
+    workspace: ./workspace
+    timeout: 300
+  sandbox: off

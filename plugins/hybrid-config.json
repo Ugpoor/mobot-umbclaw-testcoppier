@@ -1,0 +1,99 @@
+{
+  "plugins": {
+    "go": [
+      {
+        "id": "go-example",
+        "name": "Go Example Plugin",
+        "description": "A high-performance Go native plugin example",
+        "version": "1.0.0",
+        "author": "mobot",
+        "type": "go",
+        "channels": ["example", "test"],
+        "path": "plugins/go-example",
+        "enabled": true,
+        "config": {
+          "greeting": "Hello from Go!"
+        }
+      }
+    ],
+    "node_shared": [
+      {
+        "id": "discord",
+        "name": "Discord Plugin",
+        "description": "Discord channel integration",
+        "version": "1.0.0",
+        "author": "OpenClaw",
+        "type": "node_shared",
+        "channels": ["discord"],
+        "path": "plugins/discord",
+        "enabled": true,
+        "config": {
+          "token": "${DISCORD_TOKEN}",
+          "prefix": "!"
+        }
+      },
+      {
+        "id": "telegram",
+        "name": "Telegram Plugin",
+        "description": "Telegram channel integration",
+        "version": "1.0.0",
+        "author": "OpenClaw",
+        "type": "node_shared",
+        "channels": ["telegram"],
+        "path": "plugins/telegram",
+        "enabled": true,
+        "config": {
+          "token": "${TELEGRAM_TOKEN}"
+        }
+      }
+    ],
+    "node_isolated": [
+      {
+        "id": "experimental-ai",
+        "name": "Experimental AI Plugin",
+        "description": "Experimental AI features (unstable)",
+        "version": "0.1.0",
+        "author": "mobot",
+        "type": "node_isolated",
+        "channels": ["ai-experimental"],
+        "path": "plugins/experimental/ai",
+        "enabled": false,
+        "config": {
+          "model": "experimental",
+          "timeout": 30
+        }
+      },
+      {
+        "id": "beta-webhook",
+        "name": "Beta Webhook Plugin",
+        "description": "Beta webhook integration",
+        "version": "0.2.0",
+        "author": "mobot",
+        "type": "node_isolated",
+        "channels": ["webhook-beta"],
+        "path": "plugins/beta/webhook",
+        "enabled": false,
+        "config": {
+          "url": "${WEBHOOK_URL}",
+          "secret": "${WEBHOOK_SECRET}"
+        }
+      }
+    ]
+  },
+  "runtime": {
+    "node_shared": {
+      "enabled": true,
+      "max_plugins": 10,
+      "restart_on_crash": true
+    },
+    "node_isolated": {
+      "enabled": true,
+      "max_restart_attempts": 3,
+      "auto_restart": true
+    }
+  },
+  "routing": {
+    "priority": ["go", "node_shared", "node_isolated"],
+    "fallback": true
+  }
+}

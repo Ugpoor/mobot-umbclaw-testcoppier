@@ -1,0 +1,57 @@
+# LLM 配置
+llm:
+  # 单模型配置（兼容旧格式）
+  provider: custom
+  model: gpt-4o-mini
+  modelAlias: "Custom/gpt-4o-mini"
+  apiKey: sk-iARcFp3aBWHCZBe4yn7U7SgJEDPIT4PzhcgKkEXD7RLn6mWA
+  baseUrl: https://apihw.sharkchat.cn/v1
+  protocol:
+  contextWindow:
+  maxTokens:
+
+  # 多模型配置（推荐）
+  models:
+    default: gpt4o
+    definitions:
+      gpt4o:
+        provider: custom
+        model: gpt-4o-mini
+        modelAlias: "GPT-4o Mini"
+        apiKey: sk-iARcFp3aBWHCZBe4yn7U7SgJEDPIT4PzhcgKkEXD7RLn6mWA
+        baseUrl: https://apihw.sharkchat.cn/v1
+        contextWindow: 128000
+        maxTokens: 4096
+
+      gpt4:
+        provider: openai
+        model: gpt-4
+        apiKey: YOUR_OPENAI_API_KEY
+        baseUrl: https://api.openai.com/v1
+        contextWindow: 8192
+        maxTokens: 2048
+
+      claude:
+        provider: anthropic
+        model: claude-3-sonnet-20240229
+        apiKey: YOUR_ANTHROPIC_API_KEY
+        baseUrl: https://api.anthropic.com/v1
+        contextWindow: 200000
+        maxTokens: 4096
+
+      gemini:
+        provider: google
+        model: gemini-pro
+        apiKey: YOUR_GOOGLE_API_KEY
+        baseUrl: https://generativelanguage.googleapis.com/v1
+        contextWindow: 32768
+        maxTokens: 2048
+
+      local:
+        provider: custom
+        model: llama-3.1-8b
+        modelAlias: "Local Llama 3.1"
+        apiKey: ""
+        baseUrl: http://localhost:8080/v1
+        contextWindow: 8192
+        maxTokens: 2048
